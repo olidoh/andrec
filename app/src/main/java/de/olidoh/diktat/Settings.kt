@@ -55,7 +55,7 @@ class Settings(context: Context) {
 
     /** Mikrofon-Empfindlichkeit 0–100: hoch = auch leise Sprache, niedrig = Hintergrund wird ignoriert */
     var sensitivity: Int
-        get() = prefs.getInt("sensitivity", 70)
+        get() = prefs.getInt("sensitivity", 100)
         set(value) = prefs.edit().putInt("sensitivity", value.coerceIn(0, 100)).apply()
 
     /** Mindestpegel (dB laut Spracherkennung), den ein Satz erreichen muss, damit er übernommen wird */

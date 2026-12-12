@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -52,6 +53,8 @@ class MainActivity : AppCompatActivity() {
     private var stopping = false           // Stopp gedrückt, warte auf letztes Ergebnis
     private var aiRunning = false
     private var segmentPeak = -100f        // lautester Pegel im aktuellen Satz
+    private var rmsSeen = false            // manche Geräte melden gar keinen Pegel
+    private var lastPartial = ""           // Rettungsanker, falls das Endergebnis leer/kürzer ist
     private lateinit var level: LevelMeterView
     private var beforeLastSegment: String? = null
     private var sessionStartText = ""
@@ -191,7 +194,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun listen() {
-        segmentPeak = -100f
+        resetSegment()
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, settings.language)
@@ -201,8 +204,35 @@ class MainActivity : AppCompatActivity() {
             putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
             // Ab Android 13: automatische Zeichensetzung, wenn der Erkenner das kann
             putExtra("android.speech.extra.ENABLE_FORMATTING", "quality")
+            // Ab Android 13: „segmentierte Sitzung“ – der Erkenner hört über Pausen hinweg weiter und
+            // liefert Satz für Satz (onSegmentResults). Kein Neustart = keine verschluckten Wörter.
+            // Erkenner, die das nicht können, ignorieren es; dann greift der Neustart in onResults.
+            if (Build.VERSION.SDK_INT >= 33) {
+                putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 60L * 60 * 1000)
+            }
         }
         recognizer?.startListening(intent)
+    }
+
+    private fun resetSegment() {
+        segmentPeak = -100f
+        rmsSeen = false
+        lastPartial = ""
+    }
+
+    /** Pegelfilter: nur wenn der Nutzer ihn eingestellt hat UND das Gerät überhaupt Pegel meldet */
+    private fun loudEnough() = !rmsSeen || segmentPeak >= settings.minLevelDb
+
+    /** Endergebnis übernehmen; ist es leer oder kürzer als die letzte Vorschau, die Vorschau nehmen */
+    private fun commitSegment(finalText: String) {
+        val best = if (finalText.isBlank() || lastPartial.length > finalText.length + 3) lastPartial else finalText
+        partial.visibility = View.GONE
+        if (best.isNotBlank()) {
+            if (loudEnough()) appendSegment(best)
+            else status.text = "Zu leise – ignoriert: „${best.take(40)}“"
+        }
+        resetSegment()
     }
 
     private fun appendSegment(segment: String) {
@@ -219,6 +249,7 @@ class MainActivity : AppCompatActivity() {
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rmsdB: Float) {
             if (!listening) return
+            rmsSeen = true
             segmentPeak = maxOf(segmentPeak, rmsdB)
             level.thresholdDb = settings.minLevelDb
             level.levelDb = rmsdB
@@ -229,8 +260,9 @@ class MainActivity : AppCompatActivity() {
 
         override fun onPartialResults(partialResults: Bundle?) {
             val raw = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            if (raw.isNotBlank()) lastPartial = raw
             val p = when {
-                segmentPeak < settings.minLevelDb -> ""   // zu leise: keine Vorschau
+                !loudEnough() -> ""   // zu leise: keine Vorschau
                 settings.dropFillers -> VoiceCommands.removeFillers(raw)
                 else -> raw
             }
@@ -238,11 +270,20 @@ class MainActivity : AppCompatActivity() {
             partial.visibility = if (p.isBlank()) View.GONE else View.VISIBLE
         }
 
+        // Segmentierte Sitzung (Android 13+): ein Satz ist fertig, die Sitzung läuft weiter
+        override fun onSegmentResults(segmentResults: Bundle) {
+            commitSegment(segmentResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty())
+        }
+
+        override fun onEndOfSegmentedSession() {
+            when {
+                listening -> listen()
+                stopping -> finishSession()
+            }
+        }
+
         override fun onResults(results: Bundle?) {
-            val best = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-            partial.visibility = View.GONE
-            if (segmentPeak >= settings.minLevelDb) appendSegment(best)
-            else if (best.isNotBlank()) status.text = "Zu leise – ignoriert: „${best.take(40)}“"
+            commitSegment(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty())
             when {
                 listening -> listen()          // weiterdiktieren
                 stopping -> finishSession()
@@ -250,6 +291,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onError(error: Int) {
+            // Was bis zum Fehler schon erkannt war, nicht wegwerfen
+            if (lastPartial.isNotBlank()) commitSegment("")
             if (stopping) { finishSession(); return }
             if (!listening) return
             when (error) {
