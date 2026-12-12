@@ -12,6 +12,8 @@
     <string name="btn_stop">Stopp</string>
     <string name="btn_ai">KI-Korrektur</string>
     <string name="btn_original">Original</string>
+    <string name="btn_structure">Aufbereiten</string>
+    <string name="btn_markdown">Markdown</string>
     <string name="btn_copy">Kopieren</string>
     <string name="btn_share">Teilen</string>
     <string name="btn_clear">Leeren</string>
@@ -22,7 +24,10 @@
     <string name="model">Modell</string>
     <string name="auto_ai">KI-Korrektur automatisch nach dem Diktat</string>
     <string name="sensitivity">Mikrofon-Empfindlichkeit</string>
-    <string name="sensitivity_hint">Links: nur deutliche, nahe Sprache – Hintergrundgespräche und Radio werden ignoriert. Rechts: auch leise Sprache wird übernommen (ganz rechts: kein Filter). Der Balken beim Diktieren zeigt den Pegel: rot = wird übernommen, grau = zu leise.</string>
+    <string name="sensitivity_hint">Links: nur deutliche, nahe Sprache – Hintergrundgespräche und Radio werden ignoriert. Rechts: auch leise Sprache wird übernommen (ganz rechts: kein Filter). Balken rot = wird übernommen, grau = zu leise; der senkrechte Strich ist die Schwelle.</string>
+    <string name="test">Testen</string>
+    <string name="test_stop">Stopp</string>
+    <string name="test_hint">„Testen“ tippen und sprechen – dabei den Regler verschieben.</string>
     <string name="drop_fillers">Füllwörter sofort entfernen („äh“, „ähm“, „hm“ …)</string>
     <string name="spoken_punct">Satzzeichen ansagen („Punkt“, „Komma“ …)</string>
     <string name="language">Sprache (z. B. de-DE)</string>
@@ -31,5 +36,5 @@
     <string name="copied">Kopiert</string>
     <string name="mic_denied">Ohne Mikrofon-Berechtigung geht es leider nicht.</string>
     <string name="no_recognizer">Auf diesem Gerät ist keine Spracherkennung verfügbar (Google-App installieren).</string>
-    <string name="help">Füllwörter wie „äh“, „ähm“ und „hm“ werden sofort entfernt (abschaltbar). Sprachbefehle: „neuer Absatz“, „neue Zeile“, „lösche das letzte Wort“, „lösche den letzten Satz“, „streich das“ (letzte Aufnahme). Versprecher wie „Dienstag, nein, Mittwoch“ korrigiert die KI.</string>
+    <string name="help">Füllwörter wie „äh“, „ähm“ und „hm“ werden sofort entfernt (abschaltbar). Sprachbefehle: „neuer Absatz“, „neue Zeile“, „lösche das letzte Wort“, „lösche den letzten Satz“, „streich das“ (letzte Aufnahme). Versprecher wie „Dienstag, nein, Mittwoch“ korrigiert die KI. „Aufbereiten“ gliedert den Text zusätzlich in Absätze mit Überschriften. „Markdown“ schaltet zwischen Markdown (# Überschrift, - Liste) und schlichtem Text um.</string>
 </resources>

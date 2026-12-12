@@ -28,7 +28,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.slider.Slider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -45,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnMic: MaterialButton
     private lateinit var btnAi: MaterialButton
     private lateinit var btnOriginal: MaterialButton
+    private lateinit var btnMarkdown: MaterialButton
 
     private val handler = Handler(Looper.getMainLooper())
     private var recognizer: SpeechRecognizer? = null
@@ -52,15 +52,21 @@ class MainActivity : AppCompatActivity() {
     private var stopping = false           // Stopp gedrückt, warte auf letztes Ergebnis
     private var aiRunning = false
     private var segmentPeak = -100f        // lautester Pegel im aktuellen Satz
-    private lateinit var level: LinearProgressIndicator
+    private lateinit var level: LevelMeterView
     private var beforeLastSegment: String? = null
     private var sessionStartText = ""
     private var swapText: String? = null   // Gegenstück für „Original“/„KI“ umschalten
     private var showingOriginal = false
 
+    private var afterPermission: (() -> Unit)? = null
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) startDictation() else toast(getString(R.string.mic_denied))
+        val action = afterPermission
+        afterPermission = null
+        if (ok) action?.invoke() else toast(getString(R.string.mic_denied))
     }
+
+    private fun hasMic() =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Randlos auf allen Android-Versionen; weiße Statusleisten-Symbole auf der roten Titelleiste
@@ -83,6 +89,10 @@ class MainActivity : AppCompatActivity() {
 
         btnMic.setOnClickListener { if (listening) stopDictation() else ensurePermissionAndStart() }
         btnAi.setOnClickListener { runAi() }
+        findViewById<MaterialButton>(R.id.btnStructure).setOnClickListener { runAi(AiClient.Mode.STRUCTURE) }
+        btnMarkdown = findViewById(R.id.btnMarkdown)
+        btnMarkdown.isChecked = settings.markdown
+        btnMarkdown.addOnCheckedChangeListener { _, checked -> setMarkdown(checked) }
         btnOriginal.setOnClickListener { toggleOriginal() }
         findViewById<MaterialButton>(R.id.btnClear).setOnClickListener { clearText() }
         findViewById<MaterialButton>(R.id.btnCopy).setOnClickListener { copyText() }
@@ -125,9 +135,8 @@ class MainActivity : AppCompatActivity() {
     // ---------------- Diktat ----------------
 
     private fun ensurePermissionAndStart() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            startDictation()
-        } else {
+        if (hasMic()) startDictation() else {
+            afterPermission = { startDictation() }
             micPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
@@ -148,6 +157,7 @@ class MainActivity : AppCompatActivity() {
         btnMic.setIconResource(R.drawable.ic_stop)
         btnMic.text = getString(R.string.btn_stop)
         status.text = getString(R.string.status_listening)
+        level.reset()
         level.visibility = View.VISIBLE
         createRecognizer()
         listen()
@@ -210,11 +220,8 @@ class MainActivity : AppCompatActivity() {
         override fun onRmsChanged(rmsdB: Float) {
             if (!listening) return
             segmentPeak = maxOf(segmentPeak, rmsdB)
-            // Pegelanzeige 0–100 (Erkenner liefert etwa -2 … 10 dB); grau = unter der Schwelle
-            level.setProgressCompat(((rmsdB + 2f) / 12f * 100f).toInt().coerceIn(0, 100), true)
-            val loud = rmsdB >= settings.minLevelDb
-            level.setIndicatorColor(MaterialColors.getColor(level,
-                if (loud) com.google.android.material.R.attr.colorPrimary else com.google.android.material.R.attr.colorOutline))
+            level.thresholdDb = settings.minLevelDb
+            level.levelDb = rmsdB
         }
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {}
@@ -274,7 +281,20 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- KI-Korrektur ----------------
 
-    private fun runAi() {
+    /** Markdown an/aus: wandelt den aktuellen Text sofort um (auch den Text hinter „Original“). */
+    private fun setMarkdown(on: Boolean) {
+        if (settings.markdown == on) return
+        settings.markdown = on
+        fun conv(t: String) = if (on) TextFormat.toMarkdown(t) else TextFormat.toPlain(t)
+        val cur = text.text.toString()
+        val converted = conv(cur)
+        if (converted != cur) { text.setText(converted); text.setSelection(converted.length) }
+        swapText = swapText?.let { conv(it) }
+        settings.draft = converted
+        status.text = if (on) "Markdown: Überschriften mit #, Listen mit -" else "Schlichter Text: Überschriften als eigene Zeile"
+    }
+
+    private fun runAi(mode: AiClient.Mode = AiClient.Mode.CORRECT) {
         if (aiRunning) return
         val raw = text.text.toString()
         if (raw.isBlank()) return
@@ -286,11 +306,16 @@ class MainActivity : AppCompatActivity() {
         }
         aiRunning = true
         btnAi.isEnabled = false
-        status.text = "${provider.label} korrigiert …"
+        status.text = if (mode == AiClient.Mode.STRUCTURE) "${provider.label} bereitet auf …" else "${provider.label} korrigiert …"
         val model = settings.model(provider)
         val region = settings.langdockRegion
         Thread {
-            val result = runCatching { AiClient.correct(provider, key, model, region, raw) }
+            val markdown = settings.markdown
+            val result = runCatching {
+                val out = AiClient.correct(provider, key, model, region, raw, mode)
+                // Die KI liefert beim Aufbereiten Markdown; ohne Markdown-Modus in schlichten Text umwandeln
+                if (mode == AiClient.Mode.STRUCTURE && !markdown) TextFormat.toPlain(out) else out
+            }
             runOnUiThread {
                 aiRunning = false
                 btnAi.isEnabled = true
@@ -303,7 +328,7 @@ class MainActivity : AppCompatActivity() {
                         settings.draft = corrected
                         btnOriginal.isEnabled = true
                         btnOriginal.text = getString(R.string.btn_original)
-                        status.text = "Korrigiert mit ${provider.label}"
+                        status.text = if (mode == AiClient.Mode.STRUCTURE) "Aufbereitet mit ${provider.label}" else "Korrigiert mit ${provider.label}"
                     } else updateStatusIdle()
                 }.onFailure { status.text = it.message ?: "KI-Fehler" }
             }
@@ -352,6 +377,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSettings() {
+        if (listening) stopDictation()
         val v = layoutInflater.inflate(R.layout.dialog_settings, null)
         val providerView = v.findViewById<MaterialAutoCompleteTextView>(R.id.provider)
         val apiKey = v.findViewById<TextInputEditText>(R.id.apiKey)
@@ -364,6 +390,19 @@ class MainActivity : AppCompatActivity() {
         val dropFillers = v.findViewById<MaterialSwitch>(R.id.dropFillers)
         val sensitivity = v.findViewById<Slider>(R.id.sensitivity)
         sensitivity.value = settings.sensitivity.toFloat()
+        val testLevel = v.findViewById<LevelMeterView>(R.id.testLevel)
+        val btnTest = v.findViewById<MaterialButton>(R.id.btnTest)
+        val testResult = v.findViewById<TextView>(R.id.testResult)
+        val tester = MicTester(testLevel, testResult, btnTest) { Settings.minLevelFor(sensitivity.value.toInt()) }
+        testLevel.thresholdDb = Settings.minLevelFor(sensitivity.value.toInt())
+        sensitivity.addOnChangeListener { _, value, _ -> testLevel.thresholdDb = Settings.minLevelFor(value.toInt()) }
+        btnTest.setOnClickListener {
+            when {
+                tester.running -> tester.stop()
+                hasMic() -> tester.start()
+                else -> { afterPermission = { tester.start() }; micPermission.launch(Manifest.permission.RECORD_AUDIO) }
+            }
+        }
 
         // Zwischenspeicher je Anbieter, damit beim Umschalten nichts verloren geht
         val keys = Provider.entries.associateWith { settings.apiKey(it) }.toMutableMap()
@@ -407,7 +446,75 @@ class MainActivity : AppCompatActivity() {
                 updateStatusIdle()
             }
             .setNegativeButton(R.string.cancel, null)
+            .setOnDismissListener { tester.release() }
             .show()
+    }
+
+    /** Pegeltest im Einstellungsdialog: hört zu, zeigt Pegel und ob ein Satz übernommen würde. */
+    private inner class MicTester(
+        val meter: LevelMeterView,
+        val result: TextView,
+        val button: MaterialButton,
+        val threshold: () -> Float,
+    ) : RecognitionListener {
+        var running = false
+        private var rec: SpeechRecognizer? = null
+        private var peak = -100f
+
+        fun start() {
+            if (!SpeechRecognizer.isRecognitionAvailable(this@MainActivity)) { result.text = getString(R.string.no_recognizer); return }
+            running = true
+            button.text = getString(R.string.test_stop)
+            result.text = "Sprich jetzt …"
+            rec?.destroy()
+            rec = SpeechRecognizer.createSpeechRecognizer(this@MainActivity).apply { setRecognitionListener(this@MicTester) }
+            listenOnce()
+        }
+
+        private fun listenOnce() {
+            peak = -100f
+            rec?.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, settings.language)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            })
+        }
+
+        fun stop() {
+            running = false
+            button.text = getString(R.string.test)
+            rec?.cancel()
+            meter.reset()
+        }
+
+        fun release() { stop(); rec?.destroy(); rec = null }
+
+        override fun onRmsChanged(rmsdB: Float) { if (running) { peak = maxOf(peak, rmsdB); meter.levelDb = rmsdB } }
+        override fun onPartialResults(b: Bundle?) {
+            val p = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            if (p.isNotBlank()) result.text = "… $p"
+        }
+        override fun onResults(b: Bundle?) {
+            val t = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            if (t.isNotBlank()) {
+                result.text = if (peak >= threshold()) "✓ würde übernommen: „$t“" else "✗ zu leise, würde ignoriert: „$t“"
+            }
+            if (running) listenOnce()
+        }
+        override fun onError(error: Int) {
+            if (!running) return
+            when (error) {
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> listenOnce()
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT ->
+                    handler.postDelayed({ if (running) start() }, 300)
+                else -> { stop(); result.text = "Fehler $error (${errorText(error)})" }
+            }
+        }
+        override fun onReadyForSpeech(p: Bundle?) {}
+        override fun onBeginningOfSpeech() {}
+        override fun onBufferReceived(b: ByteArray?) {}
+        override fun onEndOfSpeech() {}
+        override fun onEvent(t: Int, p: Bundle?) {}
     }
 
     private fun updateStatusIdle() {

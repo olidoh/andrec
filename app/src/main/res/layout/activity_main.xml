@@ -78,15 +78,12 @@
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="?attr/colorOnSurfaceVariant" />
 
-                <com.google.android.material.progressindicator.LinearProgressIndicator
+                <de.olidoh.diktat.LevelMeterView
                     android:id="@+id/level"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
-                    android:max="100"
-                    android:visibility="gone"
-                    app:trackCornerRadius="4dp"
-                    app:trackThickness="6dp" />
+                    android:visibility="gone" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/textLayout"
@@ -176,14 +173,39 @@
                         android:text="@string/btn_ai" />
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnOriginal"
+                        android:id="@+id/btnStructure"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
+                        android:text="@string/btn_structure" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnOriginal"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
                         android:enabled="false"
                         android:text="@string/btn_original" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnMarkdown"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:checkable="true"
+                        android:text="@string/btn_markdown" />
                 </LinearLayout>
 
                 <LinearLayout

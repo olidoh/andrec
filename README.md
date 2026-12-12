@@ -3,7 +3,7 @@
 Kleine Android-App: Sprechen → Text → teilen.
 
 - **Spracherkennung** über die Android-Spracherkennung des Geräts (Standard: Deutsch, `de-DE`), mit Live-Vorschau und Dauer-Diktat, bis du Stopp drückst.
-- **Mikrofon-Empfindlichkeit einstellbar** (Einstellungen, Schieberegler): niedrig = nur deutliche, nahe Sprache, Hintergrund wird ignoriert; hoch = auch leise Sprache. Beim Diktieren zeigt ein Pegelbalken, ob gerade übernommen wird (rot) oder es zu leise ist (grau).
+- **Mikrofon-Empfindlichkeit einstellbar** (Einstellungen, Schieberegler): niedrig = nur deutliche, nahe Sprache, Hintergrund wird ignoriert; hoch = auch leise Sprache. In den Einstellungen gibt es dazu einen „Testen“-Knopf mit Pegelbalken und Schwellen-Strich: sprechen, Regler verschieben, sehen ob der Satz übernommen würde. Beim Diktieren zeigt ein Pegelbalken, ob gerade übernommen wird (rot) oder es zu leise ist (grau).
 - **Füllwörter weg, sofort und ohne Internet:** „äh“, „ähm“, „öhm“, „ehm“, „hm“, „hmm“ (auch gedehnt wie „ähhhm“) verschwinden schon in der Live-Vorschau. Echte Wörter wie „mhm“ (= ja) oder „eh“ bleiben stehen. In den Einstellungen abschaltbar.
 - **Korrekturen sofort, ohne Internet** – Sprachbefehle:
   - „lösche das letzte Wort“ / „letztes Wort löschen“
@@ -14,6 +14,8 @@ Kleine Android-App: Sprechen → Text → teilen.
 - **KI-Korrektur** (optional, nach dem Diktat automatisch oder per Knopf „KI“): setzt Versprecher wie „am Dienstag, nein, am Mittwoch“ um, entfernt Füllwörter, korrigiert Zeichensetzung und Erkennungsfehler – ohne Inhalt zu ändern. „Original“ schaltet zwischen Rohtext und korrigiertem Text um.
   - Anbieter wählbar: **Claude (Anthropic)**, **ChatGPT (OpenAI)**, **Langdock** (OpenAI-kompatibler Endpunkt, Region eu/us)
   - je Anbieter eigener API-Schlüssel und eigenes Modell; Schlüssel werden mit dem Android-Keystore verschlüsselt gespeichert
+- **Aufbereiten** (KI): gliedert den Text in Absätze, setzt bei längeren Texten Zwischenüberschriften und Listen und glättet Formulierungen behutsam. Kurze Nachrichten bekommen keine Überschriften.
+- **Markdown-Umschalter** (ohne Internet): wandelt den Text zwischen Markdown (`# Überschrift`, `- Liste`) und schlichtem Text (Überschrift als eigene Zeile, `•`-Liste) hin und her – je nachdem, wohin geteilt wird.
 - **Teilen** (Android-Teilen-Menü), **Kopieren**, **Leeren** (mit Rückgängig). Der Text bleibt beim Schließen erhalten.
 
 ## Standard-Modelle (in den Einstellungen änderbar)

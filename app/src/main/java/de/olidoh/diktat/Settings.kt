@@ -60,7 +60,17 @@ class Settings(context: Context) {
 
     /** Mindestpegel (dB laut Spracherkennung), den ein Satz erreichen muss, damit er übernommen wird */
     val minLevelDb: Float
-        get() = if (sensitivity >= 95) -100f else 6f - sensitivity * 0.08f
+        get() = minLevelFor(sensitivity)
+
+    companion object Levels {
+        fun minLevelFor(sens: Int): Float = if (sens >= 95) -100f else 6f - sens * 0.08f
+        private const val ALIAS = "diktat_api_key"
+    }
+
+    /** Text als Markdown anzeigen/teilen (sonst schlichte Überschriften und „•“-Listen) */
+    var markdown: Boolean
+        get() = prefs.getBoolean("markdown", false)
+        set(value) = prefs.edit().putBoolean("markdown", value).apply()
 
     var draft: String
         get() = prefs.getString("draft", "")!!
@@ -96,7 +106,5 @@ class Settings(context: Context) {
         null
     }
 
-    companion object {
-        private const val ALIAS = "diktat_api_key"
-    }
+
 }
