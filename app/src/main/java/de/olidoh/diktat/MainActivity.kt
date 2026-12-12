@@ -27,6 +27,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.slider.Slider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
@@ -48,6 +51,8 @@ class MainActivity : AppCompatActivity() {
     private var listening = false          // Nutzer will diktieren
     private var stopping = false           // Stopp gedrückt, warte auf letztes Ergebnis
     private var aiRunning = false
+    private var segmentPeak = -100f        // lautester Pegel im aktuellen Satz
+    private lateinit var level: LinearProgressIndicator
     private var beforeLastSegment: String? = null
     private var sessionStartText = ""
     private var swapText: String? = null   // Gegenstück für „Original“/„KI“ umschalten
@@ -71,6 +76,7 @@ class MainActivity : AppCompatActivity() {
         btnMic = findViewById(R.id.btnMic)
         btnAi = findViewById(R.id.btnAi)
         btnOriginal = findViewById(R.id.btnOriginal)
+        level = findViewById(R.id.level)
 
         text.setText(settings.draft)
         text.setSelection(text.text.length)
@@ -142,6 +148,7 @@ class MainActivity : AppCompatActivity() {
         btnMic.setIconResource(R.drawable.ic_stop)
         btnMic.text = getString(R.string.btn_stop)
         status.text = getString(R.string.status_listening)
+        level.visibility = View.VISIBLE
         createRecognizer()
         listen()
     }
@@ -162,6 +169,7 @@ class MainActivity : AppCompatActivity() {
         btnMic.setIconResource(R.drawable.ic_mic)
         btnMic.text = getString(R.string.btn_dictate)
         partial.visibility = View.GONE
+        level.visibility = View.GONE
         settings.draft = text.text.toString()
         val changed = text.text.toString() != sessionStartText
         if (changed && settings.autoAi && settings.activeKey.isNotBlank()) runAi() else updateStatusIdle()
@@ -173,6 +181,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun listen() {
+        segmentPeak = -100f
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, settings.language)
@@ -199,8 +208,13 @@ class MainActivity : AppCompatActivity() {
         override fun onReadyForSpeech(params: Bundle?) {}
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rmsdB: Float) {
-            // Pegelanzeige: Knopf pulsiert leicht mit der Lautstärke
-            if (listening) btnMic.alpha = 0.75f + (rmsdB.coerceIn(0f, 10f) / 40f)
+            if (!listening) return
+            segmentPeak = maxOf(segmentPeak, rmsdB)
+            // Pegelanzeige 0–100 (Erkenner liefert etwa -2 … 10 dB); grau = unter der Schwelle
+            level.setProgressCompat(((rmsdB + 2f) / 12f * 100f).toInt().coerceIn(0, 100), true)
+            val loud = rmsdB >= settings.minLevelDb
+            level.setIndicatorColor(MaterialColors.getColor(level,
+                if (loud) com.google.android.material.R.attr.colorPrimary else com.google.android.material.R.attr.colorOutline))
         }
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {}
@@ -208,7 +222,11 @@ class MainActivity : AppCompatActivity() {
 
         override fun onPartialResults(partialResults: Bundle?) {
             val raw = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-            val p = if (settings.dropFillers) VoiceCommands.removeFillers(raw) else raw
+            val p = when {
+                segmentPeak < settings.minLevelDb -> ""   // zu leise: keine Vorschau
+                settings.dropFillers -> VoiceCommands.removeFillers(raw)
+                else -> raw
+            }
             partial.text = p
             partial.visibility = if (p.isBlank()) View.GONE else View.VISIBLE
         }
@@ -216,8 +234,8 @@ class MainActivity : AppCompatActivity() {
         override fun onResults(results: Bundle?) {
             val best = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
             partial.visibility = View.GONE
-            appendSegment(best)
-            btnMic.alpha = 1f
+            if (segmentPeak >= settings.minLevelDb) appendSegment(best)
+            else if (best.isNotBlank()) status.text = "Zu leise – ignoriert: „${best.take(40)}“"
             when {
                 listening -> listen()          // weiterdiktieren
                 stopping -> finishSession()
@@ -225,7 +243,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onError(error: Int) {
-            btnMic.alpha = 1f
             if (stopping) { finishSession(); return }
             if (!listening) return
             when (error) {
@@ -345,6 +362,8 @@ class MainActivity : AppCompatActivity() {
         val autoAi = v.findViewById<MaterialSwitch>(R.id.autoAi)
         val spokenPunct = v.findViewById<MaterialSwitch>(R.id.spokenPunct)
         val dropFillers = v.findViewById<MaterialSwitch>(R.id.dropFillers)
+        val sensitivity = v.findViewById<Slider>(R.id.sensitivity)
+        sensitivity.value = settings.sensitivity.toFloat()
 
         // Zwischenspeicher je Anbieter, damit beim Umschalten nichts verloren geht
         val keys = Provider.entries.associateWith { settings.apiKey(it) }.toMutableMap()
@@ -384,6 +403,7 @@ class MainActivity : AppCompatActivity() {
                 settings.autoAi = autoAi.isChecked
                 settings.spokenPunct = spokenPunct.isChecked
                 settings.dropFillers = dropFillers.isChecked
+                settings.sensitivity = sensitivity.value.toInt()
                 updateStatusIdle()
             }
             .setNegativeButton(R.string.cancel, null)

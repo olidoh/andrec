@@ -53,6 +53,15 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("drop_fillers", true)
         set(value) = prefs.edit().putBoolean("drop_fillers", value).apply()
 
+    /** Mikrofon-Empfindlichkeit 0–100: hoch = auch leise Sprache, niedrig = Hintergrund wird ignoriert */
+    var sensitivity: Int
+        get() = prefs.getInt("sensitivity", 70)
+        set(value) = prefs.edit().putInt("sensitivity", value.coerceIn(0, 100)).apply()
+
+    /** Mindestpegel (dB laut Spracherkennung), den ein Satz erreichen muss, damit er übernommen wird */
+    val minLevelDb: Float
+        get() = if (sensitivity >= 95) -100f else 6f - sensitivity * 0.08f
+
     var draft: String
         get() = prefs.getString("draft", "")!!
         set(value) = prefs.edit().putString("draft", value).apply()

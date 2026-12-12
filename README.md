@@ -3,6 +3,7 @@
 Kleine Android-App: Sprechen → Text → teilen.
 
 - **Spracherkennung** über die Android-Spracherkennung des Geräts (Standard: Deutsch, `de-DE`), mit Live-Vorschau und Dauer-Diktat, bis du Stopp drückst.
+- **Mikrofon-Empfindlichkeit einstellbar** (Einstellungen, Schieberegler): niedrig = nur deutliche, nahe Sprache, Hintergrund wird ignoriert; hoch = auch leise Sprache. Beim Diktieren zeigt ein Pegelbalken, ob gerade übernommen wird (rot) oder es zu leise ist (grau).
 - **Füllwörter weg, sofort und ohne Internet:** „äh“, „ähm“, „öhm“, „ehm“, „hm“, „hmm“ (auch gedehnt wie „ähhhm“) verschwinden schon in der Live-Vorschau. Echte Wörter wie „mhm“ (= ja) oder „eh“ bleiben stehen. In den Einstellungen abschaltbar.
 - **Korrekturen sofort, ohne Internet** – Sprachbefehle:
   - „lösche das letzte Wort“ / „letztes Wort löschen“

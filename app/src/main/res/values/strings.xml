@@ -21,6 +21,8 @@
     <string name="region">Langdock-Region (eu oder us)</string>
     <string name="model">Modell</string>
     <string name="auto_ai">KI-Korrektur automatisch nach dem Diktat</string>
+    <string name="sensitivity">Mikrofon-Empfindlichkeit</string>
+    <string name="sensitivity_hint">Links: nur deutliche, nahe Sprache – Hintergrundgespräche und Radio werden ignoriert. Rechts: auch leise Sprache wird übernommen (ganz rechts: kein Filter). Der Balken beim Diktieren zeigt den Pegel: rot = wird übernommen, grau = zu leise.</string>
     <string name="drop_fillers">Füllwörter sofort entfernen („äh“, „ähm“, „hm“ …)</string>
     <string name="spoken_punct">Satzzeichen ansagen („Punkt“, „Komma“ …)</string>
     <string name="language">Sprache (z. B. de-DE)</string>

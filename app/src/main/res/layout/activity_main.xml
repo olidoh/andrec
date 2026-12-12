@@ -78,6 +78,16 @@
                     android:textAppearance="?attr/textAppearanceBodyMedium"
                     android:textColor="?attr/colorOnSurfaceVariant" />
 
+                <com.google.android.material.progressindicator.LinearProgressIndicator
+                    android:id="@+id/level"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:max="100"
+                    android:visibility="gone"
+                    app:trackCornerRadius="4dp"
+                    app:trackThickness="6dp" />
+
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/textLayout"
                     style="@style/Widget.Diktat.TextInput"
