@@ -2,7 +2,8 @@
 
 Kleine Android-App: Sprechen → Text → teilen.
 
-- **Spracherkennung** über die Android-Spracherkennung des Geräts (Standard: Deutsch, `de-DE`), mit Live-Vorschau und Dauer-Diktat, bis du Stopp drückst.
+- **Hohe Qualität wie bei Whispr/Plaud (optional):** Die App nimmt selbst durchgehend auf (keine Lücken), gleicht leise Sprache automatisch an, schneidet bei Sprechpausen und lässt jeden Abschnitt von OpenAI (`gpt-4o-transcribe`) umschreiben – mit dem bisherigen Text als Kontext. Nutzt den ChatGPT-Schlüssel; kostet pro Minute Audio. Einschalten in den Einstellungen unter „Spracherkennung“.
+- **Spracherkennung** (Standard) über die Android-Spracherkennung des Geräts (Standard: Deutsch, `de-DE`), mit Live-Vorschau und Dauer-Diktat, bis du Stopp drückst.
 - **Mikrofon-Empfindlichkeit einstellbar** (Einstellungen, Schieberegler): niedrig = nur deutliche, nahe Sprache, Hintergrund wird ignoriert; hoch = auch leise Sprache. In den Einstellungen gibt es dazu einen „Testen“-Knopf mit Pegelbalken und Schwellen-Strich: sprechen, Regler verschieben, sehen ob der Satz übernommen würde. Beim Diktieren zeigt ein Pegelbalken, ob gerade übernommen wird (rot) oder es zu leise ist (grau).
 - **Füllwörter weg, sofort und ohne Internet:** „äh“, „ähm“, „öhm“, „ehm“, „hm“, „hmm“ (auch gedehnt wie „ähhhm“) verschwinden schon in der Live-Vorschau. Echte Wörter wie „mhm“ (= ja) oder „eh“ bleiben stehen. In den Einstellungen abschaltbar.
 - **Korrekturen sofort, ohne Internet** – Sprachbefehle:

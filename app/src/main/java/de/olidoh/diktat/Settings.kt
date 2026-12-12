@@ -72,6 +72,19 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("markdown", false)
         set(value) = prefs.edit().putBoolean("markdown", value).apply()
 
+    /** Erkennung: false = Android (live, kostenlos), true = OpenAI-Transkription (hohe Qualität) */
+    var cloudStt: Boolean
+        get() = prefs.getBoolean("cloud_stt", false)
+        set(value) = prefs.edit().putBoolean("cloud_stt", value).apply()
+
+    var sttModel: String
+        get() = prefs.getString("stt_model", null).orEmpty().ifBlank { "gpt-4o-transcribe" }
+        set(value) = prefs.edit().putString("stt_model", value.trim()).apply()
+
+    /** Sprach-Schwelle für die Cloud-Aufnahme in dBFS (Empfindlichkeit 100 = -55, 0 = -25) */
+    val cloudThresholdDbfs: Float
+        get() = -25f - sensitivity * 0.3f
+
     var draft: String
         get() = prefs.getString("draft", "")!!
         set(value) = prefs.edit().putString("draft", value).apply()

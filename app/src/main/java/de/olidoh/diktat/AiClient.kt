@@ -89,6 +89,51 @@ Regeln:
             .getJSONObject("message").optString("content", "")
     }
 
+    /**
+     * Audio-Abschnitt (WAV) bei OpenAI transkribieren lassen.
+     * [context] = Ende des bisherigen Texts, damit Namen und Satzanschlüsse stimmen.
+     */
+    fun transcribe(apiKey: String, model: String, wav: ByteArray, language: String, context: String): String {
+        val boundary = "----diktat" + System.nanoTime()
+        val conn = (URL("https://api.openai.com/v1/audio/transcriptions").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15_000
+            readTimeout = 120_000
+            doOutput = true
+            setRequestProperty("Authorization", "Bearer $apiKey")
+            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+        }
+        val prompt = buildString {
+            append("Diktat. Sprachbefehle wie „neuer Absatz“ oder „lösche das letzte Wort“ wörtlich mitschreiben. ")
+            if (context.isNotBlank()) append("Bisheriger Text: ").append(context.takeLast(400))
+        }
+        try {
+            conn.outputStream.use { o ->
+                fun field(name: String, value: String) {
+                    o.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray(Charsets.UTF_8))
+                }
+                field("model", model)
+                field("language", language.substringBefore('-').lowercase().ifBlank { "de" })
+                field("response_format", "json")
+                field("prompt", prompt)
+                o.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"abschnitt.wav\"\r\nContent-Type: audio/wav\r\n\r\n".toByteArray())
+                o.write(wav)
+                o.write("\r\n--$boundary--\r\n".toByteArray())
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (code !in 200..299) {
+                val msg = runCatching { JSONObject(text).getJSONObject("error").optString("message", text) }
+                    .getOrDefault(text.take(200))
+                throw RuntimeException("Transkription $code: $msg")
+            }
+            return JSONObject(text).optString("text", "").trim()
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     private fun post(url: String, body: JSONObject, headers: Map<String, String>): JSONObject {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"

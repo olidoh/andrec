@@ -55,6 +55,12 @@ class MainActivity : AppCompatActivity() {
     private var segmentPeak = -100f        // lautester Pegel im aktuellen Satz
     private var rmsSeen = false            // manche Geräte melden gar keinen Pegel
     private var lastPartial = ""           // Rettungsanker, falls das Endergebnis leer/kürzer ist
+
+    // Cloud-Transkription (hohe Qualität)
+    private var cloudRecorder: CloudRecorder? = null
+    private val sttExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val pendingChunks = java.util.concurrent.atomic.AtomicInteger(0)
+    private var cloudSession = false
     private lateinit var level: LevelMeterView
     private var beforeLastSegment: String? = null
     private var sessionStartText = ""
@@ -117,6 +123,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        cloudRecorder?.stop()
+        sttExecutor.shutdown()
         recognizer?.destroy()
         recognizer = null
     }
@@ -145,7 +153,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startDictation() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+        val openAiKey = settings.apiKey(Provider.OPENAI)
+        cloudSession = settings.cloudStt && openAiKey.isNotBlank()
+        if (!cloudSession && !SpeechRecognizer.isRecognitionAvailable(this)) {
             toast(getString(R.string.no_recognizer)); return
         }
         listening = true
@@ -162,14 +172,68 @@ class MainActivity : AppCompatActivity() {
         status.text = getString(R.string.status_listening)
         level.reset()
         level.visibility = View.VISIBLE
-        createRecognizer()
-        listen()
+        if (cloudSession) {
+            status.text = "Aufnahme läuft – Text erscheint nach jeder Sprechpause (OpenAI)"
+            startCloud(openAiKey)
+        } else {
+            if (settings.cloudStt) status.text = "Hohe Qualität braucht einen ChatGPT-Schlüssel – nutze Android-Erkennung"
+            createRecognizer()
+            listen()
+        }
+    }
+
+    /** dBFS (-60 … -10) auf die Skala des Pegelbalkens (-2 … 10) umrechnen */
+    private fun meterDb(dbfs: Float) = (dbfs + 60f) / 50f * 12f - 2f
+
+    private fun startCloud(key: String) {
+        pendingChunks.set(0)
+        val model = settings.sttModel
+        val language = settings.language
+        var context = text.text.toString()   // wird nur im Transkriptions-Thread fortgeschrieben
+        val recorder = CloudRecorder(
+            onLevel = { db -> runOnUiThread {
+                level.thresholdDb = meterDb(settings.cloudThresholdDbfs)
+                level.levelDb = meterDb(db)
+            } },
+            onChunk = { wav ->
+                val nr = pendingChunks.incrementAndGet()
+                runOnUiThread { if (listening) status.text = "Transkribiere … ($nr in Arbeit)" }
+                sttExecutor.execute {
+                    val result = runCatching { AiClient.transcribe(key, model, wav, language, context) }
+                    result.onSuccess { t -> if (t.isNotBlank()) context += " $t" }
+                    runOnUiThread {
+                        result.onSuccess { t -> appendSegment(t) }
+                            .onFailure { status.text = it.message ?: "Transkriptionsfehler" }
+                        val left = pendingChunks.decrementAndGet()
+                        when {
+                            stopping && left == 0 -> finishSession()
+                            listening && result.isSuccess -> status.text = "Aufnahme läuft – Text erscheint nach jeder Sprechpause (OpenAI)"
+                        }
+                    }
+                }
+            },
+            speechThresholdDb = { settings.cloudThresholdDbfs },
+            onError = { msg -> runOnUiThread { status.text = msg; if (listening) stopDictation() } },
+        )
+        cloudRecorder = recorder
+        recorder.start()
     }
 
     private fun stopDictation() {
         if (!listening) return
         listening = false
         stopping = true
+        if (cloudSession) {
+            status.text = "Letzter Abschnitt wird transkribiert …"
+            val rec = cloudRecorder
+            cloudRecorder = null
+            Thread {
+                rec?.stop()   // übergibt den letzten Abschnitt
+                runOnUiThread { if (stopping && pendingChunks.get() == 0) finishSession() }
+            }.start()
+            handler.postDelayed({ if (stopping) finishSession() }, 90_000)
+            return
+        }
         recognizer?.stopListening()
         // Falls kein letztes Ergebnis mehr kommt:
         handler.postDelayed({ if (stopping) finishSession() }, 2500)
@@ -431,6 +495,10 @@ class MainActivity : AppCompatActivity() {
         val autoAi = v.findViewById<MaterialSwitch>(R.id.autoAi)
         val spokenPunct = v.findViewById<MaterialSwitch>(R.id.spokenPunct)
         val dropFillers = v.findViewById<MaterialSwitch>(R.id.dropFillers)
+        val cloudStt = v.findViewById<MaterialSwitch>(R.id.cloudStt)
+        val sttModel = v.findViewById<TextInputEditText>(R.id.sttModel)
+        cloudStt.isChecked = settings.cloudStt
+        sttModel.setText(settings.sttModel)
         val sensitivity = v.findViewById<Slider>(R.id.sensitivity)
         sensitivity.value = settings.sensitivity.toFloat()
         val testLevel = v.findViewById<LevelMeterView>(R.id.testLevel)
@@ -486,6 +554,10 @@ class MainActivity : AppCompatActivity() {
                 settings.spokenPunct = spokenPunct.isChecked
                 settings.dropFillers = dropFillers.isChecked
                 settings.sensitivity = sensitivity.value.toInt()
+                settings.cloudStt = cloudStt.isChecked
+                settings.sttModel = sttModel.text.toString()
+                if (cloudStt.isChecked && settings.apiKey(Provider.OPENAI).isBlank())
+                    toast("Für die hohe Qualität bitte beim Anbieter „ChatGPT (OpenAI)“ einen API-Schlüssel eintragen.")
                 updateStatusIdle()
             }
             .setNegativeButton(R.string.cancel, null)
