@@ -167,7 +167,7 @@ class MainActivity : AppCompatActivity() {
     private fun appendSegment(segment: String) {
         if (segment.isBlank()) return
         val current = text.text.toString()
-        val updated = VoiceCommands.apply(current, segment, beforeLastSegment, settings.spokenPunct)
+        val updated = VoiceCommands.apply(current, segment, beforeLastSegment, settings.spokenPunct, settings.dropFillers)
         beforeLastSegment = current
         text.setText(updated)
         text.setSelection(updated.length)
@@ -185,7 +185,8 @@ class MainActivity : AppCompatActivity() {
         override fun onEvent(eventType: Int, params: Bundle?) {}
 
         override fun onPartialResults(partialResults: Bundle?) {
-            val p = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            val raw = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+            val p = if (settings.dropFillers) VoiceCommands.removeFillers(raw) else raw
             partial.text = p
             partial.visibility = if (p.isBlank()) View.GONE else View.VISIBLE
         }
@@ -321,6 +322,7 @@ class MainActivity : AppCompatActivity() {
         val language = v.findViewById<TextInputEditText>(R.id.language)
         val autoAi = v.findViewById<MaterialSwitch>(R.id.autoAi)
         val spokenPunct = v.findViewById<MaterialSwitch>(R.id.spokenPunct)
+        val dropFillers = v.findViewById<MaterialSwitch>(R.id.dropFillers)
 
         // Zwischenspeicher je Anbieter, damit beim Umschalten nichts verloren geht
         val keys = Provider.entries.associateWith { settings.apiKey(it) }.toMutableMap()
@@ -343,6 +345,7 @@ class MainActivity : AppCompatActivity() {
         language.setText(settings.language)
         autoAi.isChecked = settings.autoAi
         spokenPunct.isChecked = settings.spokenPunct
+        dropFillers.isChecked = settings.dropFillers
 
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.settings)
@@ -358,6 +361,7 @@ class MainActivity : AppCompatActivity() {
                 settings.language = language.text.toString()
                 settings.autoAi = autoAi.isChecked
                 settings.spokenPunct = spokenPunct.isChecked
+                settings.dropFillers = dropFillers.isChecked
                 updateStatusIdle()
             }
             .setNegativeButton(R.string.cancel, null)

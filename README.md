@@ -3,6 +3,7 @@
 Kleine Android-App: Sprechen → Text → teilen.
 
 - **Spracherkennung** über die Android-Spracherkennung des Geräts (Standard: Deutsch, `de-DE`), mit Live-Vorschau und Dauer-Diktat, bis du Stopp drückst.
+- **Füllwörter weg, sofort und ohne Internet:** „äh“, „ähm“, „öhm“, „ehm“, „hm“, „hmm“ (auch gedehnt wie „ähhhm“) verschwinden schon in der Live-Vorschau. Echte Wörter wie „mhm“ (= ja) oder „eh“ bleiben stehen. In den Einstellungen abschaltbar.
 - **Korrekturen sofort, ohne Internet** – Sprachbefehle:
   - „lösche das letzte Wort“ / „letztes Wort löschen“
   - „lösche den letzten Satz“ / „letzten Satz löschen“

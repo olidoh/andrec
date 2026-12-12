@@ -18,4 +18,13 @@ class VoiceCommandsTest {
     @Test fun paragraph() = assertEquals("Zeile eins\n\nZeile zwei", a("", "Zeile eins neuer Absatz Zeile zwei"))
     @Test fun punctOff() = assertEquals("Der Punkt ist", a("", "der Punkt ist"))
     @Test fun punctOn() = assertEquals("Hallo, wie geht's?", a("", "hallo Komma wie geht's Fragezeichen", p = true))
+
+    // Füllwörter
+    @Test fun fillerBasic() = assertEquals("Ich komme morgen", a("", "ähm ich komme äh morgen"))
+    @Test fun fillerStretched() = assertEquals("Wir treffen uns um acht", a("", "wir treffen uns ähhhm um hmm ehm acht"))
+    @Test fun fillerWithComma() = assertEquals("Ja, das passt", a("", "ja, ähm, das passt"))
+    @Test fun fillerOnlySegment() = assertEquals("Hallo", a("Hallo", "äh hm"))
+    @Test fun fillerCaseInsensitive() = assertEquals("Gut", a("", "Ähm gut"))
+    @Test fun keepRealWords() = assertEquals("Mhm, das ist eh schon hmmel ähnlich", a("", "mhm, das ist eh schon hmmel ähnlich"))
+    @Test fun keepWhenDisabled() = assertEquals("Ähm ja", VoiceCommands.apply("", "ähm ja", null, false, dropFillers = false))
 }

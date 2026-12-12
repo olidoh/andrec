@@ -49,6 +49,10 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("spoken_punct", false)
         set(value) = prefs.edit().putBoolean("spoken_punct", value).apply()
 
+    var dropFillers: Boolean
+        get() = prefs.getBoolean("drop_fillers", true)
+        set(value) = prefs.edit().putBoolean("drop_fillers", value).apply()
+
     var draft: String
         get() = prefs.getString("draft", "")!!
         set(value) = prefs.edit().putString("draft", value).apply()

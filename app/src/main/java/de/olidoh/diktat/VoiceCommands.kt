@@ -41,8 +41,16 @@ object VoiceCommands {
      * @param segment         neu erkanntes Segment
      * @param beforeLast      Text vor dem vorigen Segment (für „streich das“ am Segmentanfang)
      * @param spokenPunct     ausgesprochene Satzzeichen umwandeln
+     * @param dropFillers     Füllwörter (äh, ähm, hm …) sofort entfernen
      */
-    fun apply(current: String, segment: String, beforeLast: String?, spokenPunct: Boolean): String {
+    fun apply(
+        current: String,
+        rawSegment: String,
+        beforeLast: String?,
+        spokenPunct: Boolean,
+        dropFillers: Boolean = true,
+    ): String {
+        val segment = if (dropFillers) removeFillers(rawSegment) else rawSegment
         val commands = (baseCommands + if (spokenPunct) punctCommands else emptyList())
             .sortedByDescending { it.first.length }
         val pattern = Regex(
@@ -74,6 +82,25 @@ object VoiceCommands {
         val rest = segment.substring(pos)
         if (rest.isNotBlank()) text = appendWords(text, rest)
         return text
+    }
+
+    /**
+     * Füllwörter: äh, ähh, ähm, öh, öhm, ehm, ähem, hm, hmm, hmhm (beliebig gedehnt, z. B. „ähhhm“).
+     * Bewusst NICHT: „mhm“ (heißt „ja“), „eh“ („eh schon“), „na“, „also“ – das sind echte Wörter.
+     */
+    private val fillerRegex = Regex(
+        "(?<![\\p{L}])(?:[äö]h+m*|eh+m+|ä+h*m+|ö+h*m+|ähem|h+m+(?:h+m+)?)(?![\\p{L}])[,.…]?",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun removeFillers(text: String): String {
+        if (text.isBlank()) return text
+        return text.replace(fillerRegex, " ")
+            .replace(Regex("\\s+([,.!?;:])"), "$1")     // Leerraum vor Satzzeichen
+            .replace(Regex("([,;:])\\s*(?=[,.!?;:])"), "") // doppelte Zeichen wie „, ,“ oder „,.“
+            .replace(Regex("^[\\s,;:]+"), "")              // Komma am Anfang
+            .replace(Regex("[ \\t]{2,}"), " ")
+            .trim()
     }
 
     private fun appendWords(text: String, raw: String): String {

@@ -83,6 +83,12 @@
             android:text="@string/auto_ai" />
 
         <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/dropFillers"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/drop_fillers" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/spokenPunct"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
