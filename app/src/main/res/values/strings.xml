@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Diktat</string>
+    <string name="hint_text">Tippe auf das Mikrofon und sprich los …</string>
+    <string name="status_idle">Bereit</string>
+    <string name="status_listening">Ich höre zu …</string>
+    <string name="status_ai">KI korrigiert …</string>
+    <string name="status_ai_done">KI-Korrektur angewendet</string>
+    <string name="status_ai_off">Ohne KI – API-Schlüssel in den Einstellungen hinterlegen (Claude, ChatGPT oder Langdock)</string>
+    <string name="btn_ai">KI</string>
+    <string name="btn_original">Original</string>
+    <string name="btn_copy">Kopieren</string>
+    <string name="btn_share">Teilen</string>
+    <string name="btn_clear">Leeren</string>
+    <string name="settings">Einstellungen</string>
+    <string name="provider">KI-Anbieter</string>
+    <string name="api_key">API-Schlüssel</string>
+    <string name="region">Langdock-Region (eu oder us)</string>
+    <string name="model">Modell</string>
+    <string name="auto_ai">KI-Korrektur automatisch nach dem Diktat</string>
+    <string name="spoken_punct">Satzzeichen ansagen („Punkt“, „Komma“ …)</string>
+    <string name="language">Sprache (z. B. de-DE)</string>
+    <string name="save">Speichern</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="copied">Kopiert</string>
+    <string name="mic_denied">Ohne Mikrofon-Berechtigung geht es leider nicht.</string>
+    <string name="no_recognizer">Auf diesem Gerät ist keine Spracherkennung verfügbar (Google-App installieren).</string>
+    <string name="help">Sprachbefehle: „neuer Absatz“, „neue Zeile“, „lösche das letzte Wort“, „lösche den letzten Satz“, „streich das“ (letzte Aufnahme). Versprecher wie „Dienstag, nein, Mittwoch“ korrigiert die KI.</string>
+</resources>

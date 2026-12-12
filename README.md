@@ -1,0 +1,43 @@
+# Diktat (androrecc)
+
+Kleine Android-App: Sprechen → Text → teilen.
+
+- **Spracherkennung** über die Android-Spracherkennung des Geräts (Standard: Deutsch, `de-DE`), mit Live-Vorschau und Dauer-Diktat, bis du Stopp drückst.
+- **Korrekturen sofort, ohne Internet** – Sprachbefehle:
+  - „lösche das letzte Wort“ / „letztes Wort löschen“
+  - „lösche den letzten Satz“ / „letzten Satz löschen“
+  - „streich das“ – verwirft die letzte Aufnahme (bzw. das bisher Gesagte im aktuellen Satz)
+  - „neuer Absatz“, „neue Zeile“
+  - optional (Einstellungen): „Punkt“, „Komma“, „Fragezeichen“, „Ausrufezeichen“, „Doppelpunkt“
+- **KI-Korrektur** (optional, nach dem Diktat automatisch oder per Knopf „KI“): setzt Versprecher wie „am Dienstag, nein, am Mittwoch“ um, entfernt Füllwörter, korrigiert Zeichensetzung und Erkennungsfehler – ohne Inhalt zu ändern. „Original“ schaltet zwischen Rohtext und korrigiertem Text um.
+  - Anbieter wählbar: **Claude (Anthropic)**, **ChatGPT (OpenAI)**, **Langdock** (OpenAI-kompatibler Endpunkt, Region eu/us)
+  - je Anbieter eigener API-Schlüssel und eigenes Modell; Schlüssel werden mit dem Android-Keystore verschlüsselt gespeichert
+- **Teilen** (Android-Teilen-Menü), **Kopieren**, **Leeren** (mit Rückgängig). Der Text bleibt beim Schließen erhalten.
+
+## Standard-Modelle (in den Einstellungen änderbar)
+
+| Anbieter | Endpunkt | Modell |
+|---|---|---|
+| Claude | `https://api.anthropic.com/v1/messages` | `claude-haiku-5-5` |
+| ChatGPT | `https://api.openai.com/v1/chat/completions` | `gpt-5.4-mini` |
+| Langdock | `https://api.langdock.com/openai/{eu\|us}/v1/chat/completions` | `gpt-5-mini` (verfügbare Modelle hängen vom Workspace ab) |
+
+## Bauen
+
+```
+./gradlew assembleDebug
+```
+APK: `app/build/outputs/apk/debug/app-debug.apk`
+
+GitHub Actions baut bei jedem Push auf `main` und hängt die APKs als Artefakt an; bei einem Tag `v*` entsteht ein Release.
+Für signierte Release-Builds die Secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` setzen (lokal alternativ `keystore.properties` im Projektordner).
+
+## Datenschutz
+
+- Die Audioverarbeitung übernimmt der Spracherkennungsdienst des Geräts (meist Google).
+- Nur wenn ein API-Schlüssel hinterlegt ist, wird der erkannte **Text** an den gewählten KI-Anbieter geschickt. Audio wird nie an die KI gesendet.
+- Paketname: `de.olidoh.diktat`
+
+## Lizenz
+
+Apache 2.0

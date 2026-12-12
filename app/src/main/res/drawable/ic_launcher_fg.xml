@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Mikrofon (gold) -->
+    <path android:fillColor="#D4A84B" android:pathData="M54,30c-4.4,0 -8,3.6 -8,8v15c0,4.4 3.6,8 8,8s8,-3.6 8,-8V38c0,-4.4 -3.6,-8 -8,-8z"/>
+    <path android:fillColor="#00000000" android:strokeColor="#D4A84B" android:strokeWidth="3.5" android:strokeLineCap="round" android:pathData="M40,52c0,7.7 6.3,14 14,14s14,-6.3 14,-14M54,66v8M46,76h16"/>
+    <!-- Textzeilen (heller Akzent) -->
+    <path android:fillColor="#00000000" android:strokeColor="#F2EEE6" android:strokeWidth="2.5" android:strokeLineCap="round" android:pathData="M71,40h8M71,46h6M71,52h8"/>
+</vector>
