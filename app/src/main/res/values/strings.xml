@@ -7,7 +7,10 @@
     <string name="status_ai">KI korrigiert …</string>
     <string name="status_ai_done">KI-Korrektur angewendet</string>
     <string name="status_ai_off">Ohne KI – API-Schlüssel in den Einstellungen hinterlegen (Claude, ChatGPT oder Langdock)</string>
-    <string name="btn_ai">KI</string>
+    <string name="text_label">Diktierter Text</string>
+    <string name="btn_dictate">Diktieren</string>
+    <string name="btn_stop">Stopp</string>
+    <string name="btn_ai">KI-Korrektur</string>
     <string name="btn_original">Original</string>
     <string name="btn_copy">Kopieren</string>
     <string name="btn_share">Teilen</string>

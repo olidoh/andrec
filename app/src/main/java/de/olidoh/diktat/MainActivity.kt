@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -17,12 +18,16 @@ import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -34,7 +39,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var text: EditText
     private lateinit var partial: TextView
     private lateinit var status: TextView
-    private lateinit var btnMic: FloatingActionButton
+    private lateinit var btnMic: MaterialButton
     private lateinit var btnAi: MaterialButton
     private lateinit var btnOriginal: MaterialButton
 
@@ -53,9 +58,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Randlos auf allen Android-Versionen; weiße Statusleisten-Symbole auf der roten Titelleiste
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         settings = Settings(this)
+        applyInsets()
 
         text = findViewById(R.id.text)
         partial = findViewById(R.id.partial)
@@ -94,6 +102,20 @@ class MainActivity : AppCompatActivity() {
         recognizer = null
     }
 
+    /** Randlos-Darstellung (Android 15): Titelleiste unter die Statusleiste, Inhalt über Navigation/Tastatur. */
+    private fun applyInsets() {
+        val title = findViewById<View>(R.id.titleBar)
+        val content = findViewById<View>(R.id.content)
+        val pad = content.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            title.updatePadding(top = bars.top)
+            content.updatePadding(bottom = pad + maxOf(bars.bottom, ime.bottom))
+            insets
+        }
+    }
+
     // ---------------- Diktat ----------------
 
     private fun ensurePermissionAndStart() {
@@ -117,8 +139,8 @@ class MainActivity : AppCompatActivity() {
         sessionStartText = text.text.toString()
         beforeLastSegment = null
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        btnMic.setImageResource(R.drawable.ic_stop)
-        btnMic.backgroundTintList = ContextCompat.getColorStateList(this, R.color.rec)
+        btnMic.setIconResource(R.drawable.ic_stop)
+        btnMic.text = getString(R.string.btn_stop)
         status.text = getString(R.string.status_listening)
         createRecognizer()
         listen()
@@ -137,8 +159,8 @@ class MainActivity : AppCompatActivity() {
         stopping = false
         recognizer?.cancel()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        btnMic.setImageResource(R.drawable.ic_mic)
-        btnMic.backgroundTintList = ContextCompat.getColorStateList(this, R.color.gold)
+        btnMic.setIconResource(R.drawable.ic_mic)
+        btnMic.text = getString(R.string.btn_dictate)
         partial.visibility = View.GONE
         settings.draft = text.text.toString()
         val changed = text.text.toString() != sessionStartText
@@ -177,8 +199,8 @@ class MainActivity : AppCompatActivity() {
         override fun onReadyForSpeech(params: Bundle?) {}
         override fun onBeginningOfSpeech() {}
         override fun onRmsChanged(rmsdB: Float) {
-            if (listening) btnMic.scaleX = 1f + (rmsdB.coerceIn(0f, 10f) / 60f)
-            btnMic.scaleY = btnMic.scaleX
+            // Pegelanzeige: Knopf pulsiert leicht mit der Lautstärke
+            if (listening) btnMic.alpha = 0.75f + (rmsdB.coerceIn(0f, 10f) / 40f)
         }
         override fun onBufferReceived(buffer: ByteArray?) {}
         override fun onEndOfSpeech() {}
@@ -195,7 +217,7 @@ class MainActivity : AppCompatActivity() {
             val best = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
             partial.visibility = View.GONE
             appendSegment(best)
-            btnMic.scaleX = 1f; btnMic.scaleY = 1f
+            btnMic.alpha = 1f
             when {
                 listening -> listen()          // weiterdiktieren
                 stopping -> finishSession()
@@ -203,7 +225,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onError(error: Int) {
-            btnMic.scaleX = 1f; btnMic.scaleY = 1f
+            btnMic.alpha = 1f
             if (stopping) { finishSession(); return }
             if (!listening) return
             when (error) {
