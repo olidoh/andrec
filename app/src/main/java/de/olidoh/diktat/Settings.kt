@@ -11,6 +11,12 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** Einstellungen; der API-Schlüssel wird mit einem Android-Keystore-Schlüssel verschlüsselt abgelegt. */
+enum class SttMode(val label: String) {
+    ANDROID("Android-Erkennung (live, kostenlos)"),
+    CLOUD_AFTER("Erst aufnehmen, dann transkribieren (OpenAI, beste Qualität)"),
+    CLOUD_LIVE("Abschnittsweise nach Sprechpausen (OpenAI)"),
+}
+
 class Settings(context: Context) {
 
     private val prefs = context.getSharedPreferences("diktat", Context.MODE_PRIVATE)
@@ -72,10 +78,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("markdown", false)
         set(value) = prefs.edit().putBoolean("markdown", value).apply()
 
-    /** Erkennung: false = Android (live, kostenlos), true = OpenAI-Transkription (hohe Qualität) */
-    var cloudStt: Boolean
-        get() = prefs.getBoolean("cloud_stt", false)
-        set(value) = prefs.edit().putBoolean("cloud_stt", value).apply()
+    /** Art der Spracherkennung */
+    var sttMode: SttMode
+        get() = prefs.getString("stt_mode", null)?.let { n -> SttMode.entries.firstOrNull { it.name == n } }
+            ?: if (prefs.getBoolean("cloud_stt", false)) SttMode.CLOUD_LIVE else SttMode.ANDROID
+        set(value) = prefs.edit().putString("stt_mode", value.name).apply()
+
+    /** Pfad einer Aufnahme, deren Transkription noch aussteht (z. B. kein Netz) */
+    var pendingRecording: String?
+        get() = prefs.getString("pending_recording", null)
+        set(value) = prefs.edit().putString("pending_recording", value).apply()
 
     var sttModel: String
         get() = prefs.getString("stt_model", null).orEmpty().ifBlank { "gpt-4o-transcribe" }

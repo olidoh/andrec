@@ -61,6 +61,19 @@ class MainActivity : AppCompatActivity() {
     private val sttExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val pendingChunks = java.util.concurrent.atomic.AtomicInteger(0)
     private var cloudSession = false
+    private var fileSession = false
+    private var fileRecorder: FileRecorder? = null
+    private var recordFile: java.io.File? = null
+    private var recordStart = 0L
+    private var transcribing = false
+    private val timerTick = object : Runnable {
+        override fun run() {
+            if (!listening || !fileSession) return
+            val sec = (System.currentTimeMillis() - recordStart) / 1000
+            status.text = "Aufnahme läuft · %d:%02d · Transkription nach dem Stopp".format(sec / 60, sec % 60)
+            handler.postDelayed(this, 1000)
+        }
+    }
     private lateinit var level: LevelMeterView
     private var beforeLastSegment: String? = null
     private var sessionStartText = ""
@@ -113,6 +126,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         updateStatusIdle()
+        offerPendingRecording("Nicht transkribierte Aufnahme vorhanden")
     }
 
     override fun onPause() {
@@ -153,8 +167,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startDictation() {
+        if (transcribing) { toast("Die letzte Aufnahme wird noch transkribiert …"); return }
         val openAiKey = settings.apiKey(Provider.OPENAI)
-        cloudSession = settings.cloudStt && openAiKey.isNotBlank()
+        val mode = settings.sttMode
+        fileSession = mode == SttMode.CLOUD_AFTER && openAiKey.isNotBlank()
+        cloudSession = mode == SttMode.CLOUD_LIVE && openAiKey.isNotBlank()
+        if (fileSession) { startFileRecording(); return }
         if (!cloudSession && !SpeechRecognizer.isRecognitionAvailable(this)) {
             toast(getString(R.string.no_recognizer)); return
         }
@@ -176,10 +194,102 @@ class MainActivity : AppCompatActivity() {
             status.text = "Aufnahme läuft – Text erscheint nach jeder Sprechpause (OpenAI)"
             startCloud(openAiKey)
         } else {
-            if (settings.cloudStt) status.text = "Hohe Qualität braucht einen ChatGPT-Schlüssel – nutze Android-Erkennung"
+            if (mode != SttMode.ANDROID) status.text = "OpenAI-Modus braucht einen ChatGPT-Schlüssel – nutze Android-Erkennung"
             createRecognizer()
             listen()
         }
+    }
+
+    // ---------------- Erst aufnehmen, dann transkribieren ----------------
+
+    private fun recordingsDir() = java.io.File(filesDir, "aufnahmen").apply { mkdirs() }
+
+    private fun startFileRecording() {
+        listening = true
+        stopping = false
+        showingOriginal = false
+        swapText = null
+        btnOriginal.isEnabled = false
+        sessionStartText = text.text.toString()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        btnMic.setIconResource(R.drawable.ic_stop)
+        btnMic.text = getString(R.string.btn_stop)
+        level.reset()
+        level.thresholdDb = -100f
+        level.visibility = View.VISIBLE
+        val f = java.io.File(recordingsDir(), "aufnahme-${System.currentTimeMillis()}.pcm")
+        recordFile = f
+        recordStart = System.currentTimeMillis()
+        fileRecorder = FileRecorder(
+            f,
+            onLevel = { db -> runOnUiThread { level.levelDb = meterDb(db) } },
+            onError = { msg -> runOnUiThread { status.text = msg; if (listening) stopDictation() } },
+        ).also { it.start() }
+        handler.post(timerTick)
+    }
+
+    private fun stopFileRecording() {
+        val rec = fileRecorder
+        fileRecorder = null
+        status.text = "Aufnahme wird gespeichert …"
+        Thread {
+            rec?.stop()
+            runOnUiThread {
+                stopping = false
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                btnMic.setIconResource(R.drawable.ic_mic)
+                btnMic.text = getString(R.string.btn_dictate)
+                level.visibility = View.GONE
+                recordFile?.let { f ->
+                    if (f.length() < FileRecorder.RATE) { f.delete(); updateStatusIdle() }   // < 0,5 s
+                    else { settings.pendingRecording = f.absolutePath; transcribeRecording(f) }
+                }
+            }
+        }.start()
+    }
+
+    /** Ganze Aufnahme transkribieren; danach Sprachbefehle/Füllwörter anwenden und ggf. KI-Korrektur. */
+    private fun transcribeRecording(f: java.io.File) {
+        val key = settings.apiKey(Provider.OPENAI)
+        if (key.isBlank()) { status.text = "Für die Transkription einen ChatGPT-Schlüssel eintragen"; return }
+        transcribing = true
+        btnMic.isEnabled = false
+        val startText = text.text.toString()
+        sessionStartText = startText
+        beforeLastSegment = null
+        val model = settings.sttModel
+        val language = settings.language
+        Thread {
+            val result = runCatching {
+                RecordingTranscriber.transcribe(f, key, model, language, startText,
+                    onProgress = { i, n -> runOnUiThread {
+                        status.text = if (n > 1) "Transkribiere Teil $i von $n …" else "Transkribiere die Aufnahme …"
+                    } },
+                    onPiece = { t -> runOnUiThread { appendSegment(t) } })
+            }
+            runOnUiThread {
+                transcribing = false
+                btnMic.isEnabled = true
+                result.onSuccess {
+                    f.delete()
+                    settings.pendingRecording = null
+                    settings.draft = text.text.toString()
+                    val changed = text.text.toString() != startText
+                    if (changed && settings.autoAi && settings.activeKey.isNotBlank()) runAi() else updateStatusIdle()
+                }.onFailure { e ->
+                    status.text = "Transkription fehlgeschlagen: ${e.message}"
+                    offerPendingRecording("Aufnahme ist gespeichert.")
+                }
+            }
+        }.start()
+    }
+
+    private fun offerPendingRecording(msg: String) {
+        val f = settings.pendingRecording?.let { java.io.File(it) }?.takeIf { it.exists() } ?: return
+        val min = f.length() / 2 / FileRecorder.RATE / 60.0
+        Snackbar.make(findViewById(R.id.root), "$msg (%.1f min)".format(min), Snackbar.LENGTH_INDEFINITE)
+            .setAction("Transkribieren") { transcribeRecording(f) }
+            .show()
     }
 
     /** dBFS (-60 … -10) auf die Skala des Pegelbalkens (-2 … 10) umrechnen */
@@ -223,6 +333,7 @@ class MainActivity : AppCompatActivity() {
         if (!listening) return
         listening = false
         stopping = true
+        if (fileSession) { stopFileRecording(); return }
         if (cloudSession) {
             status.text = "Letzter Abschnitt wird transkribiert …"
             val rec = cloudRecorder
@@ -495,9 +606,12 @@ class MainActivity : AppCompatActivity() {
         val autoAi = v.findViewById<MaterialSwitch>(R.id.autoAi)
         val spokenPunct = v.findViewById<MaterialSwitch>(R.id.spokenPunct)
         val dropFillers = v.findViewById<MaterialSwitch>(R.id.dropFillers)
-        val cloudStt = v.findViewById<MaterialSwitch>(R.id.cloudStt)
+        val sttModeView = v.findViewById<MaterialAutoCompleteTextView>(R.id.sttMode)
         val sttModel = v.findViewById<TextInputEditText>(R.id.sttModel)
-        cloudStt.isChecked = settings.cloudStt
+        var sttMode = settings.sttMode
+        sttModeView.setSimpleItems(SttMode.entries.map { it.label }.toTypedArray())
+        sttModeView.setText(sttMode.label, false)
+        sttModeView.setOnItemClickListener { _, _, pos, _ -> sttMode = SttMode.entries[pos] }
         sttModel.setText(settings.sttModel)
         val sensitivity = v.findViewById<Slider>(R.id.sensitivity)
         sensitivity.value = settings.sensitivity.toFloat()
@@ -554,9 +668,9 @@ class MainActivity : AppCompatActivity() {
                 settings.spokenPunct = spokenPunct.isChecked
                 settings.dropFillers = dropFillers.isChecked
                 settings.sensitivity = sensitivity.value.toInt()
-                settings.cloudStt = cloudStt.isChecked
+                settings.sttMode = sttMode
                 settings.sttModel = sttModel.text.toString()
-                if (cloudStt.isChecked && settings.apiKey(Provider.OPENAI).isBlank())
+                if (sttMode != SttMode.ANDROID && settings.apiKey(Provider.OPENAI).isBlank())
                     toast("Für die hohe Qualität bitte beim Anbieter „ChatGPT (OpenAI)“ einen API-Schlüssel eintragen.")
                 updateStatusIdle()
             }

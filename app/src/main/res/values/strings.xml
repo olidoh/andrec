@@ -24,8 +24,7 @@
     <string name="model">Modell</string>
     <string name="auto_ai">KI-Korrektur automatisch nach dem Diktat</string>
     <string name="recognition">Spracherkennung</string>
-    <string name="cloud_stt">Hohe Qualität (OpenAI-Transkription)</string>
-    <string name="cloud_stt_hint">Wie bei Whispr oder Plaud: Die App nimmt selbst auf, gleicht leise Sprache automatisch an und lässt jeden Abschnitt nach einer Sprechpause von OpenAI umschreiben – keine verschluckten Wörter. Nutzt den API-Schlüssel von „ChatGPT (OpenAI)“; die Audioabschnitte gehen an OpenAI und kosten pro Minute. Aus = Android-Erkennung (live, kostenlos).</string>
+    <string name="cloud_stt_hint">„Erst aufnehmen“ arbeitet wie Plaud: lückenlose Aufnahme, nach dem Stopp wird die ganze Aufnahme am Stück von OpenAI umgeschrieben – beste Qualität. Scheitert die Übertragung (z. B. kein Netz), bleibt die Aufnahme gespeichert und kann später transkribiert werden. Beide OpenAI-Modi nutzen den Schlüssel von „ChatGPT (OpenAI)“; das Audio geht an OpenAI und kostet pro Minute.</string>
     <string name="stt_model">Transkriptionsmodell (z. B. gpt-4o-transcribe, gpt-4o-mini-transcribe)</string>
     <string name="sensitivity">Mikrofon-Empfindlichkeit</string>
     <string name="sensitivity_hint">Links: nur deutliche, nahe Sprache – Hintergrundgespräche und Radio werden ignoriert. Rechts: auch leise Sprache wird übernommen (ganz rechts: kein Filter). Balken rot = wird übernommen, grau = zu leise; der senkrechte Strich ist die Schwelle.</string>
