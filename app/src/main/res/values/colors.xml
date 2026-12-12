@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#16161B</color>
-    <color name="surface">#23232B</color>
-    <color name="gold">#D4A84B</color>
+    <color name="bg">#1B1F3B</color>
+    <color name="surface">#262A4A</color>
+    <color name="gold">#FFB74D</color>
     <color name="gold_dark">#9C7A2E</color>
-    <color name="text">#F2EEE6</color>
+    <color name="text">#FFF3D0</color>
     <color name="text_dim">#9A968E</color>
     <color name="rec">#E0533D</color>
+    <color name="ic_launcher_background">#FF1B1F3B</color>
 </resources>

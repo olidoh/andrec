@@ -1,4 +1,4 @@
-# Diktat (androrecc)
+# Diktat (andrec)
 
 Kleine Android-App: Sprechen → Text → teilen.
 
