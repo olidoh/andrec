@@ -40,8 +40,10 @@ Für signierte Release-Builds die Secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`
 
 ## Datenschutz
 
-- Die Audioverarbeitung übernimmt der Spracherkennungsdienst des Geräts (meist Google).
-- Nur wenn ein API-Schlüssel hinterlegt ist, wird der erkannte **Text** an den gewählten KI-Anbieter geschickt. Audio wird nie an die KI gesendet.
+- Standard: Die Audioverarbeitung übernimmt der Spracherkennungsdienst des Geräts (meist Google).
+- Nur in den OpenAI-Modi („Erst aufnehmen, dann transkribieren“, „Abschnittsweise“) und nur mit eingetragenem ChatGPT-Schlüssel wird **Audio** an OpenAI gesendet.
+- Nur wenn ein API-Schlüssel hinterlegt ist, wird der erkannte **Text** zur KI-Korrektur/zum Aufbereiten an den gewählten Anbieter geschickt.
+- Datenschutzerklärung: https://olidoh.github.io/andrec/datenschutz/
 - Paketname: `de.olidoh.diktat`
 
 ## Lizenz
