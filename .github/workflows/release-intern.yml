@@ -30,7 +30,7 @@ env:
   PACKAGE_NAME: de.olidoh.diktat
   # SHA-256 des Release-Zertifikats (andrec-release.jks), klein, ohne Doppelpunkte. Einmal eintragen, danach NIE aendern.
   # Weicht der Build davon ab, bricht der Workflow ab: andere Signatur = kein Update moeglich.
-  EXPECTED_CERT_SHA256: ''
+  EXPECTED_CERT_SHA256: 0c7f9b35bdd2cda7bd03058c716af602ce8a1318ef3898df17d9e59b34a27192
 
 jobs:
   release:
